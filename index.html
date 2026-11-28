@@ -79,6 +79,7 @@ button{font-family:inherit}
 .fg{display:grid;grid-template-columns:1fr 1fr;gap:10px 12px}
 .f{display:flex;flex-direction:column;gap:4px}
 .f.full{grid-column:1/-1}
+.f.sep{border-top:1px solid var(--line);padding-top:10px;margin-top:2px}
 .f label{font:500 12px Inter;color:var(--ui)}
 .f label small{color:var(--muted);font-weight:400}
 .f input,.f textarea{font:13px Inter;color:var(--ui);border:1px solid var(--line);border-radius:8px;padding:7px 9px;background:#fff;width:100%;resize:vertical}
@@ -327,6 +328,10 @@ button{font-family:inherit}
           <div class="f full"><label>Descripción debajo del nombre</label><input data-k="desc"></div>
           <div class="f"><label>Contenido neto</label><input data-k="neto" placeholder="220g"></div>
           <div class="f"><label>RNPA N° <small>(de esta variedad)</small></label><input data-k="rnpa" placeholder="ej. 21-123456"></div>
+          <div class="f full sep"><label>Datos legales de esta variedad <small>(si lo dejás vacío usa el dato común de la derecha)</small></label></div>
+          <div class="f"><label>RNE N°</label><input data-k="rne"></div>
+          <div class="f"><label>Lote</label><input data-k="lote"></div>
+          <div class="f"><label>Vencimiento</label><input data-k="vto"></div>
           <div class="f full"><label>Ingredientes <small>(lateral izquierdo)</small></label><textarea data-k="ing" rows="3"></textarea></div>
           <div class="f full"><label>Modo de uso <small>(lateral izquierdo)</small></label><textarea data-k="modo" rows="3"></textarea></div>
         </div>
@@ -335,9 +340,13 @@ button{font-family:inherit}
       <div class="box">
         <h3>Datos comunes · todas las variedades</h3>
         <div class="fg">
-          <div class="f full"><label>RNE N° <small>(establecimiento)</small></label><input data-g="rne" placeholder="ej. 21-000000"></div>
-          <div class="f"><label>Lote <small>(vacío = línea para sellar)</small></label><input data-g="lote"></div>
-          <div class="f"><label>Vencimiento <small>(vacío = línea)</small></label><input data-g="vto"></div>
+          <div class="f full"><label>RNE N° <small>(común a todas)</small></label><input data-g="rne" placeholder="ej. 21-000000"></div>
+          <div class="f"><label>Lote <small>(común; vacío = línea para sellar)</small></label><input data-g="lote"></div>
+          <div class="f"><label>Vencimiento <small>(común; vacío = línea)</small></label><input data-g="vto"></div>
+          <div class="f"><label>Rótulo RNE</label><input data-g="lRne"></div>
+          <div class="f"><label>Rótulo RNPA</label><input data-g="lRnpa"></div>
+          <div class="f"><label>Rótulo lote</label><input data-g="lLote"></div>
+          <div class="f"><label>Rótulo vencimiento</label><input data-g="lVto"></div>
           <div class="f"><label>Título ingredientes</label><input data-g="tIng"></div>
           <div class="f"><label>Título modo de uso</label><input data-g="tModo"></div>
           <div class="f"><label>Título contacto</label><input data-g="tcont"></div>
@@ -404,13 +413,14 @@ const GDEF = {
   rne:'', lote:'', vto:'',
   tIng:'Ingredientes', tModo:'Modo de uso', tcont:'Pedidos y contacto', netoPre:'CONT. NETO',
   cont:'WhatsApp 341 2529412\nTel. 0341 8617331\nsazonate10@gmail.com\n@sazonate_industriaargentina\nPascual Rosas 929',
-  ia:'INDUSTRIA ARGENTINA'
+  ia:'INDUSTRIA ARGENTINA',
+  lRne:'RNE N°', lRnpa:'RNPA N°', lLote:'LOTE', lVto:'VTO.'
 };
-const KEYS = ['nombre','sup','desc','neto','rnpa','ing','modo'];
+const KEYS = ['nombre','sup','desc','neto','rnpa','rne','lote','vto','ing','modo'];
 const LS = 'sazonate-etiquetas-v2';
 let T = {g:{}, v:{}};
 try { const s = JSON.parse(localStorage.getItem(LS) || 'null'); if (s && s.g && s.v) T = s; } catch(e) {}
-const orig = n => { const d = DATA.find(x=>x.n===n); return {...d, rnpa:''}; };
+const orig = n => { const d = DATA.find(x=>x.n===n); return {...d, rnpa:'', rne:'', lote:'', vto:''}; };
 const G = k => (k in T.g ? T.g[k] : GDEF[k]);
 const V = (n,k) => (T.v[n] && k in T.v[n] ? T.v[n][k] : orig(n)[k]);
 const item = n => { const o = {...DATA.find(x=>x.n===n)}; KEYS.forEach(k=>o[k]=V(n,k)); return o; };
@@ -467,7 +477,7 @@ function label(it){
         <div class="cols">
           <div class="ct">${G('tcont')?`<h4>${esc(G('tcont'))}</h4>`:''}<p>${br(G('cont'))}</p>
             <div class="ia">${esc(G('ia'))}</div></div>
-          <div class="lg"><div class="k">${kv('RNE N°',G('rne'))}${kv('RNPA N°',it.rnpa)}${kv('LOTE',G('lote'))}${kv('VTO.',G('vto'))}</div></div>
+          <div class="lg"><div class="k">${kv(esc(G('lRne')),it.rne||G('rne'))}${kv(esc(G('lRnpa')),it.rnpa)}${kv(esc(G('lLote')),it.lote||G('lote'))}${kv(esc(G('lVto')),it.vto||G('vto'))}</div></div>
         </div>
       </div>
       <div class="front">
@@ -601,6 +611,11 @@ function fillEditor(){
   document.querySelectorAll('[data-g]').forEach(el=>{ const k=el.dataset.g; el.value=G(k); el.classList.toggle('changed', k in T.g); });
   document.querySelectorAll('.vchip').forEach(c=>c.classList.toggle('on', c.dataset.n===S.ed));
   document.querySelectorAll('#rnpaAll input').forEach(i=>i.value=V(i.dataset.n,'rnpa'));
+  phLegal();
+}
+function phLegal(){ // placeholder = valor común que se usa si se deja vacío
+  [['rne','sin RNE común: línea en blanco'],['lote','vacío: línea para sellar'],['vto','vacío: línea para sellar']].forEach(([k,emp])=>{
+    const el=document.querySelector(`[data-k="${k}"]`); if(el) el.placeholder = G(k) ? `común: ${G(k)}` : emp; });
 }
 function buildUI(){
   $('#brandLogo').src = LOGO_K_SRC; $('#nsLogo').src = NS_W;
@@ -633,7 +648,7 @@ function buildUI(){
   });
   document.querySelectorAll('[data-g]').forEach(el=>el.oninput=()=>{
     const k=el.dataset.g; if (el.value===GDEF[k]) delete T.g[k]; else T.g[k]=el.value;
-    el.classList.toggle('changed', k in T.g); save(); later(render);
+    el.classList.toggle('changed', k in T.g); save(); phLegal(); later(render);
   });
   document.querySelectorAll('#rnpaAll input').forEach(el=>el.oninput=()=>{
     const n=el.dataset.n; T.v[n]=T.v[n]||{}; if(el.value) T.v[n].rnpa=el.value; else delete T.v[n].rnpa;
